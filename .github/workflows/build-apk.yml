@@ -58,12 +58,15 @@ jobs:
       - name: Export APK
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/debug.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: /home/runner/debug.keystore
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
         run: |
           mkdir -p build
           godot --headless --import
-          godot --headless --install-android-build-template --export-debug "$PRESET" build/game.apk
+          godot --headless --install-android-build-template --export-release "$PRESET" build/game.apk
           test -f build/game.apk
 
       - name: Upload ke Releases
