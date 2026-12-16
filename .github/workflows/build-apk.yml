@@ -8,6 +8,8 @@ env:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -64,7 +66,7 @@ jobs:
           godot --headless --install-android-build-template --export-debug "$PRESET" build/game.apk
           test -f build/game.apk
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: apk
-          path: build/game.apk
+      - name: Upload ke Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create build-${{ github.run_number }} build/game.apk --title "Build ${{ github.run_number }}" --notes "APK debug"
