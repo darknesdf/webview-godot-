@@ -25,6 +25,7 @@ var legs: Array[Node3D] = []
 var slots: Array = [null, null, null, null]
 var items: Array[Node3D] = []  # barang yang ada di dunia
 var selected := 0
+var desktop_mode := false
 const Keyboard := preload("res://keyboard.gd")
 const Night := preload("res://night.gd")
 var keyboard: PanelContainer
@@ -134,6 +135,8 @@ func _build_ui() -> void:
 	panel.add_child(grid)
 	var keys := [
 		["Power", _power],
+		["Auto Scroll", _auto_scroll],
+		["Desktop/HP", _desktop],
 		["Keyboard", _toggle_keyboard],
 		["Home", _home],
 		["Kembali", _js.bind("history.back()")],
@@ -394,3 +397,13 @@ func _search(text: String) -> void:
 # isi kolom yang sedang disentuh di TV
 func _type_in(text: String) -> void:
 	_js("var e=document.activeElement;if(e&&(e.tagName=='INPUT'||e.tagName=='TEXTAREA')){var p=e.tagName=='INPUT'?HTMLInputElement.prototype:HTMLTextAreaElement.prototype;Object.getOwnPropertyDescriptor(p,'value').set.call(e,%s);e.dispatchEvent(new Event('input',{bubbles:true}))}" % JSON.stringify(text))
+
+# tekan sekali mulai, tekan lagi berhenti
+func _auto_scroll() -> void:
+	_js("if(window._as){clearInterval(window._as);window._as=0}else{window._as=setInterval(function(){window.scrollBy(0,2)},30)}")
+
+func _desktop() -> void:
+	if not power or not Engine.has_singleton("GodotWebView"):
+		return
+	desktop_mode = not desktop_mode
+	Engine.get_singleton("GodotWebView").desktop(desktop_mode)

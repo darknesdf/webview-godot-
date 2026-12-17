@@ -28,6 +28,7 @@ class GodotWebView(godot: Godot) : GodotPlugin(godot) {
     private var width = 960
     private var height = 540
     private var downTime = 0L
+    private var desktopMode = false
     @Volatile private var dirty = false
 
     override fun getPluginName() = "GodotWebView"
@@ -60,13 +61,19 @@ class GodotWebView(godot: Godot) : GodotPlugin(godot) {
         val act = activity ?: return
         val manager = act.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
         val vd = manager.createVirtualDisplay(
-            "tv", width, height, 240, surface,
+            "tv", width, height, if (desktopMode) 120 else 240, surface,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
         ) ?: return
         val p = Presentation(act, vd.display)
         val view = WebView(p.context)
         view.settings.javaScriptEnabled = true
         view.settings.domStorageEnabled = true
+        if (desktopMode) {
+            view.settings.userAgentString =
+                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
+            view.settings.useWideViewPort = true
+            view.settings.loadWithOverviewMode = true
+        }
         view.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean =
                 r.url.scheme != "http" && r.url.scheme != "https"
@@ -123,6 +130,19 @@ class GodotWebView(godot: Godot) : GodotPlugin(godot) {
 
     @UsedByGodot
     fun current(): String = url
+
+    @UsedByGodot
+    fun desktop(on: Boolean) {
+        activity?.runOnUiThread {
+            desktopMode = on
+            url = if (on) url.replace("//m.youtube.com", "//www.youtube.com")
+                else url.replace("//www.youtube.com", "//m.youtube.com")
+            if (surface != null) {
+                destroy()
+                build()
+            }
+        }
+    }
 
     // action: 0 = tekan, 1 = lepas, 2 = geser; u, v = 0.0 - 1.0
     @UsedByGodot
