@@ -25,6 +25,9 @@ var legs: Array[Node3D] = []
 var slots: Array = [null, null, null, null]
 var items: Array[Node3D] = []  # barang yang ada di dunia
 var selected := 0
+const Keyboard := preload("res://keyboard.gd")
+const Night := preload("res://night.gd")
+var keyboard: PanelContainer
 var idle := 0.0
 var ui: VBoxContainer
 var slot_buttons: Array[Button] = []
@@ -43,7 +46,10 @@ func _ready() -> void:
 
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-50, 30, 0)
+	light.light_energy = 0.12
+	light.light_color = Color(0.5, 0.6, 1.0)
 	add_child(light)
+	add_child(Night.new())
 	_build_room()
 
 	black = StandardMaterial3D.new()
@@ -127,6 +133,7 @@ func _build_ui() -> void:
 	panel.add_child(grid)
 	var keys := [
 		["Power", _power],
+		["Keyboard", _toggle_keyboard],
 		["Home", _home],
 		["Kembali", _js.bind("history.back()")],
 		["-10 dtk", _video.bind("v.currentTime-=10")],
@@ -142,6 +149,10 @@ func _build_ui() -> void:
 	for key in keys:
 		grid.add_child(_button(key[0], key[1]))
 	column.add_child(panel)
+	keyboard = Keyboard.new()
+	keyboard.visible = false
+	keyboard.search.connect(_search)
+	column.add_child(keyboard)
 	panel.visible = false
 
 	var actions := HBoxContainer.new()
@@ -172,6 +183,7 @@ func _refresh() -> void:
 	var holding: bool = slots[selected] != null and str(slots[selected].name) == "Remote"
 	remote_button.visible = holding
 	if not holding:
+		keyboard.visible = false
 		panel.visible = false
 	drop_button.disabled = slots[selected] == null
 
@@ -348,3 +360,11 @@ func _input(event: InputEvent) -> void:
 func _home() -> void:
 	if power and Engine.has_singleton("GodotWebView"):
 		Engine.get_singleton("GodotWebView").load(URL)
+
+func _toggle_keyboard() -> void:
+	panel.visible = false
+	keyboard.visible = not keyboard.visible
+
+# cari di Google kalau sedang di Google, selain itu di YouTube
+func _search(text: String) -> void:
+	_js("var q=encodeURIComponent(%s);location.href=location.hostname.indexOf('google')>=0?'https://www.google.com/search?q='+q:'https://m.youtube.com/results?search_query='+q" % JSON.stringify(text))
