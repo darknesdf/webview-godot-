@@ -109,6 +109,11 @@ class GodotWebView(godot: Godot) : GodotPlugin(godot) {
         activity?.runOnUiThread { web?.evaluateJavascript(code, null) }
     }
 
+    @UsedByGodot
+    fun load(address: String) {
+        activity?.runOnUiThread { web?.loadUrl(address) }
+    }
+
     // action: 0 = tekan, 1 = lepas, 2 = geser; u, v = 0.0 - 1.0
     @UsedByGodot
     fun touch(action: Int, u: Float, v: Float) {

@@ -1,6 +1,7 @@
 extends Control
 
-const URL := "https://m.youtube.com"
+const Home := preload("res://home.gd")
+var URL: String = "data:text/html;charset=utf-8," + Home.HTML.uri_encode()
 const TV := Vector2(3.2, 1.8)
 const EYE := Vector3(0, -0.2, 4.2)
 const VIDEO := "var v=document.querySelector('video');if(v){%s}"
@@ -126,7 +127,7 @@ func _build_ui() -> void:
 	panel.add_child(grid)
 	var keys := [
 		["Power", _power],
-		["Home", _js.bind("location.href='%s'" % URL)],
+		["Home", _home],
 		["Kembali", _js.bind("history.back()")],
 		["-10 dtk", _video.bind("v.currentTime-=10")],
 		["Play/Jeda", _video.bind("v.paused?v.play():v.pause()")],
@@ -343,3 +344,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		idle = 0.0
+
+func _home() -> void:
+	if power and Engine.has_singleton("GodotWebView"):
+		Engine.get_singleton("GodotWebView").load(URL)
