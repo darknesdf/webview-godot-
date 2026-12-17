@@ -24,6 +24,8 @@ var legs: Array[Node3D] = []
 var slots: Array = [null, null, null, null]
 var items: Array[Node3D] = []  # barang yang ada di dunia
 var selected := 0
+var idle := 0.0
+var ui: VBoxContainer
 var slot_buttons: Array[Button] = []
 var take_button: Button
 var drop_button: Button
@@ -116,6 +118,7 @@ func _build_ui() -> void:
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.alignment = BoxContainer.ALIGNMENT_END
 	add_child(column)
+	ui = column
 
 	panel = PanelContainer.new()
 	var grid := GridContainer.new()
@@ -230,6 +233,8 @@ func _blocked(x: float, z: float) -> bool:
 	return Rect2(-2.0, 3.55, 4.0, 1.75).has_point(Vector2(x, z))
 
 func _process(delta: float) -> void:
+	idle += delta
+	ui.modulate.a = move_toward(ui.modulate.a, 0.15 if idle > 10.0 else 1.0, delta * 2.0)
 	take_button.disabled = _nearest_item() == null or not slots.has(null)
 	if sitting or move_vec == Vector2.ZERO:
 		return
@@ -334,3 +339,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			yaw = wrapf(yaw + event.relative.x * 0.004, -PI, PI)
 			pitch = clampf(pitch + event.relative.y * 0.004, -1.2, 0.8)
 			camera.rotation = Vector3(pitch, yaw, 0)
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		idle = 0.0
