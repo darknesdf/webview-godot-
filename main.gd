@@ -40,7 +40,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	camera = Camera3D.new()
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
-	camera.fov = 55
+	camera.fov = 70
 	camera.position = EYE
 	add_child(camera)
 
@@ -124,6 +124,7 @@ func _build_ui() -> void:
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.alignment = BoxContainer.ALIGNMENT_END
+	column.theme = preload("res://ui.gd").make()
 	add_child(column)
 	ui = column
 
@@ -139,9 +140,9 @@ func _build_ui() -> void:
 		["-10 dtk", _video.bind("v.currentTime-=10")],
 		["Play/Jeda", _video.bind("v.paused?v.play():v.pause()")],
 		["+10 dtk", _video.bind("v.currentTime+=10")],
-		["Vol -", _video.bind("v.muted=false;v.volume=Math.max(0,v.volume-0.1)")],
-		["Bisu", _video.bind("v.muted=!v.muted")],
-		["Vol +", _video.bind("v.muted=false;v.volume=Math.min(1,v.volume+0.1)")],
+		["Vol -", _volume.bind(-1)],
+		["Bisu", _volume.bind(0)],
+		["Vol +", _volume.bind(1)],
 		["Atas", _js.bind("window.scrollBy(0,-300)")],
 		["Muat ulang", _reload],
 		["Bawah", _js.bind("window.scrollBy(0,300)")],
@@ -152,6 +153,7 @@ func _build_ui() -> void:
 	keyboard = Keyboard.new()
 	keyboard.visible = false
 	keyboard.search.connect(_search)
+	keyboard.type_in.connect(_type_in)
 	column.add_child(keyboard)
 	panel.visible = false
 
@@ -163,6 +165,8 @@ func _build_ui() -> void:
 	remote_button = _button("Remote", func(): panel.visible = not panel.visible)
 	for b in [take_button, drop_button, sit_button, remote_button]:
 		actions.add_child(b)
+	actions.add_child(_button("Zoom -", _zoom.bind(8.0)))
+	actions.add_child(_button("Zoom +", _zoom.bind(-8.0)))
 
 	var bar := HBoxContainer.new()
 	column.add_child(bar)
@@ -349,8 +353,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			move_vec = ((event.position - move_origin) / 100.0).limit_length(1.0)
 			queue_redraw()
 		elif event.index == look_finger:
-			yaw = wrapf(yaw + event.relative.x * 0.004, -PI, PI)
-			pitch = clampf(pitch + event.relative.y * 0.004, -1.2, 0.8)
+			yaw = wrapf(yaw - event.relative.x * 0.004, -PI, PI)
+			pitch = clampf(pitch - event.relative.y * 0.004, -1.2, 0.8)
 			camera.rotation = Vector3(pitch, yaw, 0)
 
 func _input(event: InputEvent) -> void:
@@ -366,5 +370,27 @@ func _toggle_keyboard() -> void:
 	keyboard.visible = not keyboard.visible
 
 # cari di Google kalau sedang di Google, selain itu di YouTube
+
+func _zoom(amount: float) -> void:
+	camera.fov = clampf(camera.fov + amount, 30.0, 94.0)
+
+func _volume(direction: int) -> void:
+	if not Engine.has_singleton("GodotWebView"):
+		return
+	Engine.get_singleton("GodotWebView").volume(direction)
+	if direction > 0:
+		_video("v.muted=false;v.volume=1")
+
 func _search(text: String) -> void:
-	_js("var q=encodeURIComponent(%s);location.href=location.hostname.indexOf('google')>=0?'https://www.google.com/search?q='+q:'https://m.youtube.com/results?search_query='+q" % JSON.stringify(text))
+	if not power or not Engine.has_singleton("GodotWebView"):
+		return
+	var tv = Engine.get_singleton("GodotWebView")
+	var now: String = tv.current()
+	var base := "https://m.youtube.com/results?search_query="
+	if now.begins_with("https://www.google."):
+		base = "https://www.google.com/search?q="
+	tv.load(base + text.uri_encode())
+
+# isi kolom yang sedang disentuh di TV
+func _type_in(text: String) -> void:
+	_js("var e=document.activeElement;if(e&&(e.tagName=='INPUT'||e.tagName=='TEXTAREA')){var p=e.tagName=='INPUT'?HTMLInputElement.prototype:HTMLTextAreaElement.prototype;Object.getOwnPropertyDescriptor(p,'value').set.call(e,%s);e.dispatchEvent(new Event('input',{bubbles:true}))}" % JSON.stringify(text))

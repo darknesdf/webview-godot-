@@ -114,6 +114,16 @@ class GodotWebView(godot: Godot) : GodotPlugin(godot) {
         activity?.runOnUiThread { web?.loadUrl(address) }
     }
 
+    @UsedByGodot
+    fun volume(direction: Int) {
+        val audio = activity?.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager ?: return
+        val adjust = if (direction == 0) android.media.AudioManager.ADJUST_TOGGLE_MUTE else direction
+        audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, adjust, android.media.AudioManager.FLAG_SHOW_UI)
+    }
+
+    @UsedByGodot
+    fun current(): String = url
+
     // action: 0 = tekan, 1 = lepas, 2 = geser; u, v = 0.0 - 1.0
     @UsedByGodot
     fun touch(action: Int, u: Float, v: Float) {

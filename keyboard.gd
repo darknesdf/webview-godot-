@@ -1,6 +1,7 @@
 extends PanelContainer
 
 signal search(text: String)
+signal type_in(text: String)
 
 var text := ""
 var label: Label
@@ -22,6 +23,7 @@ func _ready() -> void:
 	_key(bottom, "Spasi", _type.bind(" "))
 	_key(bottom, "Hapus", func(): _set_text(text.left(-1)))
 	_key(bottom, "Cari", _submit)
+	_key(bottom, "Ketik", func(): type_in.emit(text))
 	_key(bottom, "Tutup", hide)
 	_set_text("")
 
