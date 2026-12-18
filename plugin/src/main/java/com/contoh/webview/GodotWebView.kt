@@ -9,6 +9,9 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.Surface
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebChromeClient
 import android.view.WindowManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -80,6 +83,20 @@ class GodotWebView(godot: Godot) : GodotPlugin(godot) {
 
             override fun doUpdateVisitedHistory(v: WebView, address: String, isReload: Boolean) {
                 url = address
+            }
+        }
+        // tombol layar penuh di dalam YouTube
+        view.webChromeClient = object : WebChromeClient() {
+            private var custom: View? = null
+
+            override fun onShowCustomView(v: View, callback: CustomViewCallback) {
+                custom = v
+                p.addContentView(v, ViewGroup.LayoutParams(-1, -1))
+            }
+
+            override fun onHideCustomView() {
+                (custom?.parent as? ViewGroup)?.removeView(custom)
+                custom = null
             }
         }
         p.window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)

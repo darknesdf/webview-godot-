@@ -43,6 +43,11 @@ var sofa_model: Node3D
 var credits: PanelContainer
 var decor: Node3D
 var night: Node3D
+var full := false
+var saved_view: Transform3D
+var saved_fov := 70.0
+var hidden_ui: Array[CanvasItem] = []
+var exit_button: Button
 var intro: Tween
 var curtain: ColorRect
 var muted := false
@@ -337,6 +342,7 @@ func _build_ui() -> void:
 	power_button = _button("Power", _power, 82, 28)
 	UI.apply_button(power_button, UI.ACCENT_DANGER, UI.ACCENT_DANGER_PRESS, 16)
 	grid.add_child(power_button)
+	grid.add_child(_button("Layar Penuh", _fullscreen, 82, 28))
 	grid.add_child(_button("Home", _home, 82, 28))
 	grid.add_child(_button("Kembali", _js.bind("history.back()"), 82, 28))
 
@@ -576,6 +582,11 @@ func _inside(uv: Vector2) -> bool:
 	return Rect2(0, 0, 1, 1).has_point(uv)
 
 func _unhandled_input(event: InputEvent) -> void:
+	# saat layar penuh, sentuhan hanya diteruskan ke TV
+	if full and event is InputEventScreenTouch and event.pressed and not _inside(_tv_uv(event.position)):
+		return
+	if full and event is InputEventScreenDrag and event.index != tv_finger:
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			var uv := _tv_uv(event.position)
@@ -722,3 +733,38 @@ func _play_intro() -> void:
 	intro.parallel().tween_property(camera, "rotation:x", 0.0, 1.8).set_trans(Tween.TRANS_SINE)
 	intro.tween_property(screen, "scale:y", 1.0, 0.45).set_trans(Tween.TRANS_BACK)
 	intro.tween_callback(curtain.queue_free)
+
+# kamera maju ke TV dan diputar 90 derajat, HP dimiringkan ke kiri
+func _fullscreen() -> void:
+	if full or intro.is_running():
+		return
+	full = true
+	saved_view = camera.transform
+	saved_fov = camera.fov
+	move_vec = Vector2.ZERO
+	move_finger = -1
+	queue_redraw()
+	hidden_ui.clear()
+	for child in get_children():
+		if child is CanvasItem and child.visible:
+			child.visible = false
+			hidden_ui.append(child)
+	camera.fov = 50.0
+	var width := maxf(TV.y, TV.x * size.x / size.y) * 1.01
+	var distance := width / (2.0 * tan(deg_to_rad(camera.fov * 0.5)))
+	camera.position = screen.position + Vector3(0, 0, distance)
+	camera.rotation = Vector3(0, 0, PI / 2)
+
+	exit_button = _button("Keluar", _exit_fullscreen, 64, 24)
+	exit_button.custom_minimum_size = Vector2(150, 64)
+	add_child(exit_button)
+	exit_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 30)
+	exit_button.modulate.a = 0.6
+
+func _exit_fullscreen() -> void:
+	full = false
+	exit_button.queue_free()
+	camera.transform = saved_view
+	camera.fov = saved_fov
+	for child in hidden_ui:
+		child.visible = true
