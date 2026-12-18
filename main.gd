@@ -4,6 +4,8 @@ const Home := preload("res://home.gd")
 const Keyboard := preload("res://keyboard.gd")
 const Night := preload("res://night.gd")
 const UI := preload("res://ui.gd")
+const Decor := preload("res://decor.gd")
+const Surfaces := preload("res://surfaces.gd")
 
 var URL: String = "data:text/html;charset=utf-8," + Home.HTML.uri_encode()
 const TV := Vector2(3.2, 1.8)
@@ -39,6 +41,10 @@ var auto_scrolling := false
 var scroll_time := 0.0
 var sofa_model: Node3D
 var credits: PanelContainer
+var decor: Node3D
+var night: Node3D
+var intro: Tween
+var curtain: ColorRect
 var muted := false
 var keyboard: PanelContainer
 var idle := 0.0
@@ -67,7 +73,8 @@ func _ready() -> void:
 	light.light_energy = 0.25
 	light.light_color = Color(0.75, 0.80, 1.0)
 	add_child(light)
-	add_child(Night.new())
+	night = Night.new()
+	add_child(night)
 	var tv_screen_pos := _build_room()
 
 	black = StandardMaterial3D.new()
@@ -84,8 +91,17 @@ func _ready() -> void:
 	_build_items()
 	_build_ui()
 	_build_credits()
+	decor = Decor.new()
+	add_child(decor)
+	# lampu tidur ikut berganti warna sesuai mode
+	for lamp in night.find_children("*", "OmniLight3D", false, false):
+		if absf(lamp.position.x) > 1.0:
+			decor.lamps.append(lamp)
+	decor.set_mood(0)
+	_build_mood_button()
 	if Engine.has_singleton("GodotWebView"):
 		_start_tv()
+	_play_intro()
 
 func _mesh_bounds(node: Node, xform: Transform3D, result: Dictionary) -> void:
 	var cur := xform
@@ -173,6 +189,20 @@ func _surface_y(x: float, z: float) -> float:
 					top = maxf(top, hit.y)
 	return top
 
+func _capsule(radius: float, height: float, pos: Vector3, tilt: float, color: Color) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var mesh := CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = height
+	node.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	node.material_override = material
+	node.position = pos
+	node.rotation.x = tilt
+	add_child(node)
+	return node
+
 func _build_room() -> Vector2:
 	var jeans := Color(0.15, 0.25, 0.45)
 	# model ruangan aslinya 8 x 4,04 x 8 meter (dinding), diskalakan ke ROOM
@@ -184,6 +214,7 @@ func _build_room() -> Vector2:
 		holder.position = Vector3(0, FLOOR_Y - 0.02, -0.5 + ROOM.z * 0.5)
 		holder.add_child(room)
 		add_child(holder)
+		Surfaces.apply(room)
 	else:
 		_box(Vector3(ROOM.x, 0.2, ROOM.z), Vector3(0, FLOOR_Y - 0.1, 5.5), Color(0.32, 0.20, 0.12))
 
@@ -222,10 +253,10 @@ func _build_room() -> Vector2:
 		_box(Vector3(0.3, 0.7, 1.2), Vector3(1.65, -1.05, 4.3), sofa_col)
 
 	# kaki pemain: paha, betis, sepatu
-	for x in [-0.17, 0.17]:
-		legs.append(_box(Vector3(0.2, 0.15, 0.44), Vector3(x, -0.94, 3.72), jeans))
-		legs.append(_box(Vector3(0.19, 0.55, 0.19), Vector3(x, -1.15, 3.52), jeans))
-		legs.append(_box(Vector3(0.21, 0.11, 0.34), Vector3(x, FLOOR_Y + 0.07, 3.43), Color(0.08, 0.08, 0.09)))
+	for x in [-0.15, 0.15]:
+		legs.append(_capsule(0.085, 0.5, Vector3(x, -0.95, 3.72), PI / 2, jeans))
+		legs.append(_capsule(0.075, 0.6, Vector3(x, -1.17, 3.49), 0.0, jeans))
+		legs.append(_capsule(0.075, 0.3, Vector3(x, FLOOR_Y + 0.08, 3.41), PI / 2, Color(0.85, 0.83, 0.8)))
 	return Vector2(screen_y, screen_z)
 
 func _box(dim: Vector3, pos: Vector3, color: Color, parent: Node = null) -> MeshInstance3D:
@@ -431,6 +462,8 @@ func _drop() -> void:
 	pos.x = clampf(pos.x, -WALK_X, WALK_X)
 	pos.z = clampf(pos.z, WALK_Z.x, WALK_Z.y)
 	pos.y = _surface_y(pos.x, pos.z) + 0.01
+	if Rect2(-0.8, 2.0, 1.6, 0.8).has_point(Vector2(pos.x, pos.z)):
+		pos.y = FLOOR_Y + 0.41
 	item.position = pos
 	item.rotation.y = yaw
 	add_child(item)
@@ -451,9 +484,13 @@ func _toggle_sit() -> void:
 	queue_redraw()
 
 func _blocked(x: float, z: float) -> bool:
+	for area in Decor.BLOCKS:
+		if area.has_point(Vector2(x, z)):
+			return true
 	return Rect2(-1.75, 3.60, 3.50, 1.50).has_point(Vector2(x, z))
 
 func _process(delta: float) -> void:
+	decor.tv_on = power
 	if panel.visible or keyboard.visible:
 		idle = 0.0
 	else:
@@ -575,6 +612,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			camera.rotation = Vector3(pitch, yaw, 0)
 
 func _input(event: InputEvent) -> void:
+	if intro != null and intro.is_running() and event is InputEventScreenTouch and event.pressed:
+		intro.custom_step(10.0)
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		idle = 0.0
 
@@ -650,3 +689,36 @@ func _build_credits() -> void:
 	add_child(credits)
 	credits.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE, 40)
 	credits.offset_top = 150
+
+func _build_mood_button() -> void:
+	var button := _button("Lampu: " + decor.mood_name(), func(): pass, 64, 24)
+	button.custom_minimum_size = Vector2(240, 64)
+	UI.apply_button(button, UI.ACCENT_SUBTLE, UI.BG_PRESSED, 14)
+	button.pressed.connect(func():
+		decor.set_mood(decor.mood + 1)
+		button.text = "Lampu: " + decor.mood_name())
+	add_child(button)
+	button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 60)
+
+# pembuka: layar gelap memudar, kamera terangkat, TV menyala
+func _play_intro() -> void:
+	curtain = ColorRect.new()
+	curtain.color = Color.BLACK
+	add_child(curtain)
+	curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var title := Label.new()
+	title.text = "TV Tengah Malam"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 72)
+	curtain.add_child(title)
+	title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	camera.rotation.x = -0.5
+	screen.scale.y = 0.01
+	ui.modulate.a = 0.0
+	intro = create_tween()
+	intro.tween_interval(1.0)
+	intro.tween_property(curtain, "modulate:a", 0.0, 1.0)
+	intro.parallel().tween_property(camera, "rotation:x", 0.0, 1.8).set_trans(Tween.TRANS_SINE)
+	intro.tween_property(screen, "scale:y", 1.0, 0.45).set_trans(Tween.TRANS_BACK)
+	intro.tween_callback(curtain.queue_free)
